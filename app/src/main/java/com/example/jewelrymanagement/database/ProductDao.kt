@@ -3,6 +3,7 @@ package com.example.jewelrymanagement.database
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
 import com.example.jewelrymanagement.models.Product
 import com.example.jewelrymanagement.utils.DateUtils
 import com.example.jewelrymanagement.utils.ProductImageUtils
@@ -56,42 +57,92 @@ class ProductDao(context: Context) {
         ) > 0
 
     /**
-     * Products that appear in past orders are kept (renamed "[Ngừng kinh doanh] ..." with stock 0)
-     * so order history, reviews and favorites stay valid. Others are deleted. Either way the product
-     * is removed from every cart.
+     * Stops selling: renames to "[Ngừng kinh doanh] ...", sets stock to 0 and removes it from every cart.
+     * Resuming only drops the prefix; the admin sets new stock when editing the product.
      */
-    fun delete(productId: Long): Pair<Boolean, String> {
+    fun setDiscontinued(productId: Long, discontinued: Boolean): Pair<Boolean, String> {
         val db = dbHelper.writableDatabase
         db.beginTransaction()
         try {
             val product = getById(productId) ?: return Pair(false, "Không tìm thấy sản phẩm!")
-            var orderCount = 0
-            db.rawQuery(
-                "SELECT COUNT(*) FROM ${DatabaseHelper.TABLE_ORDER_DETAILS} WHERE ${DatabaseHelper.COL_DETAIL_PROD_ID} = ?",
-                arrayOf(productId.toString())
-            ).use { c -> if (c.moveToFirst()) orderCount = c.getInt(0) }
-
-            db.delete(DatabaseHelper.TABLE_CART, "${DatabaseHelper.COL_CART_PROD_ID} = ?", arrayOf(productId.toString()))
-
-            val message = if (orderCount > 0) {
-                val cv = ContentValues().apply {
-                    put(DatabaseHelper.COL_PROD_QUANTITY, 0)
-                    if (!product.isDiscontinued) put(DatabaseHelper.COL_PROD_NAME, "${Product.DISCONTINUED_PREFIX} ${product.name}")
-                }
-                db.update(DatabaseHelper.TABLE_PRODUCTS, cv, "${DatabaseHelper.COL_PROD_ID} = ?", arrayOf(productId.toString()))
-                "Sản phẩm đã có trong $orderCount đơn hàng, hệ thống chuyển sang trạng thái [Ngừng kinh doanh, hết hàng] để bảo toàn lịch sử hóa đơn!"
-            } else {
-                db.delete(DatabaseHelper.TABLE_PRODUCTS, "${DatabaseHelper.COL_PROD_ID} = ?", arrayOf(productId.toString()))
-                "Xóa sản phẩm thành công!"
+            if (product.isDiscontinued == discontinued) {
+                return Pair(false, if (discontinued) "Sản phẩm đã ngừng kinh doanh từ trước." else "Sản phẩm đang được bán.")
             }
+            val cv = ContentValues()
+            if (discontinued) {
+                cv.put(DatabaseHelper.COL_PROD_NAME, "${Product.DISCONTINUED_PREFIX} ${product.name}")
+                cv.put(DatabaseHelper.COL_PROD_QUANTITY, 0)
+                db.delete(DatabaseHelper.TABLE_CART, "${DatabaseHelper.COL_CART_PROD_ID} = ?", arrayOf(productId.toString()))
+            } else {
+                cv.put(DatabaseHelper.COL_PROD_NAME, product.name.removePrefix(Product.DISCONTINUED_PREFIX).trim())
+            }
+            db.update(DatabaseHelper.TABLE_PRODUCTS, cv, "${DatabaseHelper.COL_PROD_ID} = ?", arrayOf(productId.toString()))
             db.setTransactionSuccessful()
-            if (orderCount == 0) ProductImageUtils.delete(appContext, product.imageName)
-            return Pair(true, message)
+            return Pair(
+                true,
+                if (discontinued) "Đã ngừng kinh doanh sản phẩm. Tồn kho về 0 và sản phẩm được bỏ khỏi mọi giỏ hàng."
+                else "Đã mở bán lại. Hãy sửa sản phẩm để nhập tồn kho mới."
+            )
+        } catch (e: Exception) {
+            return Pair(false, "Không thể cập nhật sản phẩm: ${e.message}")
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /**
+     * Deletes the product row. Past orders keep the name and prices stored on their lines;
+     * only the link to the product is cleared. Its reviews, favorites, cart lines and promotion
+     * targets are removed with it.
+     */
+    fun deletePermanently(productId: Long): Pair<Boolean, String> {
+        val db = dbHelper.writableDatabase
+        var imageName: String? = null
+        db.beginTransaction()
+        try {
+            imageName = deleteProductRow(db, productId) ?: return Pair(false, "Không tìm thấy sản phẩm!")
+            db.setTransactionSuccessful()
         } catch (e: Exception) {
             return Pair(false, "Không thể xóa sản phẩm: ${e.message}")
         } finally {
             db.endTransaction()
         }
+        ProductImageUtils.delete(appContext, imageName)
+        return Pair(true, "Đã xóa vĩnh viễn sản phẩm. Lịch sử đơn hàng vẫn giữ tên và giá lúc mua.")
+    }
+
+    fun countOrdersContaining(productId: Long): Int =
+        dbHelper.readableDatabase.rawQuery(
+            "SELECT COUNT(DISTINCT ${DatabaseHelper.COL_DETAIL_ORDER_ID}) FROM ${DatabaseHelper.TABLE_ORDER_DETAILS} WHERE ${DatabaseHelper.COL_DETAIL_PROD_ID} = ?",
+            arrayOf(productId.toString())
+        ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
+    /** Must run inside a transaction. Returns the deleted product's imageName, or null if it did not exist. */
+    internal fun deleteProductRow(db: SQLiteDatabase, productId: Long): String? {
+        val id = arrayOf(productId.toString())
+        val imageName = db.rawQuery(
+            "SELECT ${DatabaseHelper.COL_PROD_IMAGE_NAME} FROM ${DatabaseHelper.TABLE_PRODUCTS} WHERE ${DatabaseHelper.COL_PROD_ID} = ?",
+            id
+        ).use { c -> if (c.moveToFirst()) c.getString(0).orEmpty() else null } ?: return null
+
+        db.update(
+            DatabaseHelper.TABLE_ORDER_DETAILS,
+            ContentValues().apply { putNull(DatabaseHelper.COL_DETAIL_PROD_ID) },
+            "${DatabaseHelper.COL_DETAIL_PROD_ID} = ?", id
+        )
+        db.update(
+            DatabaseHelper.TABLE_NOTIFICATIONS,
+            ContentValues().apply { putNull(DatabaseHelper.COL_NOTIF_PROD_ID) },
+            "${DatabaseHelper.COL_NOTIF_PROD_ID} = ?", id
+        )
+        db.delete(DatabaseHelper.TABLE_CART, "${DatabaseHelper.COL_CART_PROD_ID} = ?", id)
+        db.delete(DatabaseHelper.TABLE_FAVORITES, "${DatabaseHelper.COL_FAV_PROD_ID} = ?", id)
+        db.delete(DatabaseHelper.TABLE_REVIEWS, "${DatabaseHelper.COL_REVIEW_PROD_ID} = ?", id)
+        db.delete(DatabaseHelper.TABLE_PROMO_TARGETS, "${DatabaseHelper.COL_PT_PROD_ID} = ?", id)
+        if (db.delete(DatabaseHelper.TABLE_PRODUCTS, "${DatabaseHelper.COL_PROD_ID} = ?", id) != 1) {
+            throw IllegalStateException("Sản phẩm vừa bị thay đổi, vui lòng tải lại")
+        }
+        return imageName
     }
 
     fun getById(id: Long): Product? =

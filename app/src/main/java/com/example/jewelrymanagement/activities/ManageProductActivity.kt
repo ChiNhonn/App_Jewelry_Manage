@@ -18,6 +18,7 @@ import com.example.jewelrymanagement.database.ProductDao
 import com.example.jewelrymanagement.databinding.ActivityManageProductBinding
 import com.example.jewelrymanagement.models.Category
 import com.example.jewelrymanagement.models.Product
+import com.example.jewelrymanagement.utils.AdminPasswordConfirm
 
 class ManageProductActivity : AppCompatActivity() {
 
@@ -66,9 +67,8 @@ class ManageProductActivity : AppCompatActivity() {
                 intent.putExtra("PRODUCT_EXTRA", product)
                 startActivity(intent)
             },
-            onDeleteClick = { product ->
-                showDeleteDialog(product)
-            },
+            onToggleSaleClick = { product -> showToggleSaleDialog(product) },
+            onDeleteClick = { product -> showDeleteDialog(product) },
             onItemClick = { product ->
                 val intent = Intent(this, ProductDetailActivity::class.java)
                 intent.putExtra("PRODUCT_ID", product.id)
@@ -184,16 +184,39 @@ class ManageProductActivity : AppCompatActivity() {
         }
     }
 
-    private fun showDeleteDialog(product: Product) {
+    private fun showToggleSaleDialog(product: Product) {
+        val stop = !product.isDiscontinued
         AlertDialog.Builder(this)
-            .setTitle("Xác nhận xóa")
-            .setMessage("Bạn có chắc chắn muốn xóa sản phẩm '${product.name}'?")
-            .setPositiveButton("Xóa") { _, _ ->
-                val result = productDao.delete(product.id)
+            .setTitle(if (stop) "Ngừng kinh doanh" else "Mở bán lại")
+            .setMessage(
+                if (stop) "Ngừng bán '${product.name}'?\n\nTồn kho về 0, sản phẩm bị bỏ khỏi giỏ hàng của khách. Đơn cũ, đánh giá và yêu thích vẫn giữ nguyên."
+                else "Mở bán lại '${product.name}'?\n\nTồn kho hiện là 0. Sau khi mở bán, hãy sửa sản phẩm để nhập tồn kho."
+            )
+            .setPositiveButton(if (stop) "Ngừng bán" else "Mở bán") { _, _ ->
+                val result = productDao.setDiscontinued(product.id, stop)
                 Toast.makeText(this, result.second, Toast.LENGTH_LONG).show()
                 applyFilters()
             }
             .setNegativeButton("Hủy", null)
             .show()
+    }
+
+    private fun showDeleteDialog(product: Product) {
+        val orderCount = productDao.countOrdersContaining(product.id)
+        val orderNote = if (orderCount > 0) {
+            "Sản phẩm có trong $orderCount đơn hàng. Các đơn này vẫn giữ tên và giá lúc mua, nhưng không mở lại được trang sản phẩm.\n\n"
+        } else ""
+        AdminPasswordConfirm.show(
+            this,
+            title = "Xóa vĩnh viễn sản phẩm",
+            message = "Xóa hẳn '${product.name}' khỏi hệ thống?\n\n$orderNote" +
+                "Đánh giá, yêu thích, giỏ hàng và khuyến mãi gắn với sản phẩm cũng bị xóa. Không thể hoàn tác.\n\n" +
+                "Nhập mật khẩu quản trị để xác nhận.",
+            confirmLabel = "Xóa vĩnh viễn"
+        ) {
+            val result = productDao.deletePermanently(product.id)
+            Toast.makeText(this, result.second, Toast.LENGTH_LONG).show()
+            applyFilters()
+        }
     }
 }

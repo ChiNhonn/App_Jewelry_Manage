@@ -4,8 +4,10 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import com.example.jewelrymanagement.models.Category
+import com.example.jewelrymanagement.utils.ProductImageUtils
 
 class CategoryDao(context: Context) {
+    private val appContext = context.applicationContext
     private val dbHelper = DatabaseHelper.getInstance(context)
 
     fun insert(category: Category): Long {
@@ -32,34 +34,47 @@ class CategoryDao(context: Context) {
         return affected > 0
     }
 
-    fun delete(categoryId: Long): Pair<Boolean, String> {
-        val db = dbHelper.writableDatabase
-
-        // Check if there are products belonging to this category
-        val cursor = db.rawQuery(
+    fun countProducts(categoryId: Long): Int =
+        dbHelper.readableDatabase.rawQuery(
             "SELECT COUNT(*) FROM ${DatabaseHelper.TABLE_PRODUCTS} WHERE ${DatabaseHelper.COL_PROD_CATEGORY_ID} = ?",
             arrayOf(categoryId.toString())
-        )
-        var productCount = 0
-        if (cursor.moveToFirst()) {
-            productCount = cursor.getInt(0)
-        }
-        cursor.close()
+        ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
 
-        if (productCount > 0) {
-            return Pair(false, "Không thể xóa danh mục này vì đang có $productCount sản phẩm trực thuộc!")
-        }
+    /** Deletes the category and every product in it, all in one transaction. */
+    fun deletePermanently(categoryId: Long): Pair<Boolean, String> {
+        val db = dbHelper.writableDatabase
+        val productDao = ProductDao(appContext)
+        val images = mutableListOf<String>()
+        val productIds = mutableListOf<Long>()
+        db.beginTransaction()
+        try {
+            db.rawQuery(
+                "SELECT ${DatabaseHelper.COL_PROD_ID} FROM ${DatabaseHelper.TABLE_PRODUCTS} WHERE ${DatabaseHelper.COL_PROD_CATEGORY_ID} = ?",
+                arrayOf(categoryId.toString())
+            ).use { c -> while (c.moveToNext()) productIds.add(c.getLong(0)) }
 
-        val affected = db.delete(
-            DatabaseHelper.TABLE_CATEGORIES,
-            "${DatabaseHelper.COL_CAT_ID} = ?",
-            arrayOf(categoryId.toString())
-        )
-        return if (affected > 0) {
-            Pair(true, "Xóa danh mục thành công!")
-        } else {
-            Pair(false, "Không tìm thấy danh mục cần xóa!")
+            for (productId in productIds) {
+                productDao.deleteProductRow(db, productId)?.let { images.add(it) }
+            }
+            db.delete(DatabaseHelper.TABLE_PROMO_TARGETS, "${DatabaseHelper.COL_PT_CAT_ID} = ?", arrayOf(categoryId.toString()))
+            val affected = db.delete(
+                DatabaseHelper.TABLE_CATEGORIES,
+                "${DatabaseHelper.COL_CAT_ID} = ?",
+                arrayOf(categoryId.toString())
+            )
+            if (affected != 1) return Pair(false, "Không tìm thấy danh mục cần xóa!")
+            db.setTransactionSuccessful()
+        } catch (e: Exception) {
+            return Pair(false, "Không thể xóa danh mục: ${e.message}")
+        } finally {
+            db.endTransaction()
         }
+        images.forEach { ProductImageUtils.delete(appContext, it) }
+        return Pair(
+            true,
+            if (productIds.isEmpty()) "Đã xóa vĩnh viễn danh mục."
+            else "Đã xóa vĩnh viễn danh mục và ${productIds.size} sản phẩm thuộc danh mục."
+        )
     }
 
     fun getAll(): List<Category> {

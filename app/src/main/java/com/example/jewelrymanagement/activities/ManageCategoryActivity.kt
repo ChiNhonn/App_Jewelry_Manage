@@ -11,6 +11,7 @@ import com.example.jewelrymanagement.adapters.CategoryAdapter
 import com.example.jewelrymanagement.database.CategoryDao
 import com.example.jewelrymanagement.databinding.ActivityManageCategoryBinding
 import com.example.jewelrymanagement.models.Category
+import com.example.jewelrymanagement.utils.AdminPasswordConfirm
 
 class ManageCategoryActivity : AppCompatActivity() {
 
@@ -125,17 +126,21 @@ class ManageCategoryActivity : AppCompatActivity() {
     }
 
     private fun showDeleteCategoryDialog(category: Category) {
-        AlertDialog.Builder(this)
-            .setTitle("Xác nhận xóa danh mục")
-            .setMessage("Bạn có chắc chắn muốn xóa danh mục '${category.name}'?")
-            .setPositiveButton("Xóa") { _, _ ->
-                val result = categoryDao.delete(category.id)
-                Toast.makeText(this, result.second, Toast.LENGTH_LONG).show()
-                if (result.first) {
-                    loadCategories()
-                }
-            }
-            .setNegativeButton("Hủy", null)
-            .show()
+        val productCount = categoryDao.countProducts(category.id)
+        val productNote = if (productCount > 0) {
+            "Danh mục đang có $productCount sản phẩm. Tất cả sản phẩm này cũng bị xóa vĩnh viễn, cùng đánh giá, yêu thích, giỏ hàng và khuyến mãi gắn với chúng. " +
+                "Đơn hàng cũ vẫn giữ tên và giá lúc mua.\n\n"
+        } else ""
+        AdminPasswordConfirm.show(
+            this,
+            title = "Xóa vĩnh viễn danh mục",
+            message = "Xóa hẳn danh mục '${category.name}'?\n\n$productNote" +
+                "Không thể hoàn tác. Nhập mật khẩu quản trị để xác nhận.",
+            confirmLabel = "Xóa vĩnh viễn"
+        ) {
+            val result = categoryDao.deletePermanently(category.id)
+            Toast.makeText(this, result.second, Toast.LENGTH_LONG).show()
+            if (result.first) loadCategories()
+        }
     }
 }

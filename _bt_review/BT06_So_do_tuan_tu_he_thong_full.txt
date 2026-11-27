@@ -1,0 +1,46 @@
+[Title] BT06
+VẼ SƠ ĐỒ TUẦN TỰ HỆ THỐNG
+[Normal] Học phần ITE53013 – Thiết kế phần mềm hướng đối tượng
+[Normal] Hình thức: Làm việc theo nhóm hiện tại.     Thời gian: 40–45 phút.
+[Normal] Nhóm: ………………     Thành viên: ………………………………………………
+[Normal] Mô tả thứ tự trao đổi giữa actor và hệ thống khi thực hiện ca sử dụng. Xác định yêu cầu đầu vào, phản hồi và cách thể hiện nhánh thành công hoặc thất bại bằng sơ đồ tuần tự hệ thống (SSD).
+[Heading 1] Tình huống
+[Normal] Tiếp tục đề tài và phạm vi nghiệp vụ đã chọn ở BT05. Chọn hai ca sử dụng chính, trong đó ít nhất một ca sử dụng làm thay đổi thông tin nghiệp vụ. Sử dụng các khái niệm và quy tắc đã xác định để mô tả tương tác phù hợp.
+[Normal] Trong bài này, xem toàn bộ phần mềm như một hộp đen có tên Hệ thống. Chỉ thể hiện actor và các trao đổi đi qua ranh giới phần mềm; chưa đưa các lớp giao diện, điều khiển, nghiệp vụ hoặc cơ sở dữ liệu vào sơ đồ.
+[Heading 1] Câu 1  Chọn hai ca sử dụng
+[Normal] Với mỗi ca sử dụng, ghi actor chính, mục tiêu, tiền điều kiện và kết quả khi thành công. Nếu giả định người dùng đã đăng nhập thì không lặp lại thao tác đăng nhập trong luồng chính.
+[Heading 1] Câu 2  Mô tả luồng tương tác thành công
+[Normal] Với mỗi ca sử dụng, lập bảng các bước theo thứ tự. Phân biệt hành động của actor với phản hồi quan sát được từ hệ thống. Có thể bổ sung hàng theo số bước cần thiết.
+[Normal] Ghi hành động theo mục đích nghiệp vụ, chẳng hạn “Gửi yêu cầu đặt sân”, thay cho mô tả thao tác giao diện như “Nhấn nút màu xanh”.
+[Heading 1] Câu 3  Xác định các thông điệp
+[Normal] Từ Câu 2, liệt kê các thông điệp actor gửi vào hệ thống. Với mỗi thông điệp, ghi tên thể hiện ý định nghiệp vụ, dữ liệu đầu vào và kết quả trả về cần thiết.
+[Normal] Ví dụ về cách đặt tên: yeuCauDatSan(maSan, thoiGianBatDau, thoiGianKetThuc). Những việc như kiểm tra lịch trống hoặc lưu lượt đặt là xử lý nội bộ, không phải thông điệp actor gửi vào hệ thống.
+[Heading 1] Câu 4  Phân tích nhánh thất bại
+[Normal] Với mỗi ca sử dụng, chọn ít nhất một tình huống thất bại do vi phạm quy tắc nghiệp vụ và làm rõ:
+[List Bullet] Điều kiện nào khiến hệ thống từ chối? Phản hồi cho actor là gì?
+[List Bullet] Thông tin nào không được tạo mới hoặc thay đổi khi yêu cầu bị từ chối?
+[List Bullet] Actor có thể sửa thông tin và thử lại hay ca sử dụng kết thúc?
+[Normal] Nếu thời hạn thực hiện đã được coi là tiền điều kiện luôn đúng, không đồng thời mô tả “ngoài thời hạn” như một nhánh trong cùng luồng. Muốn xử lý nhánh này, cần đưa việc kiểm tra thời hạn vào luồng nghiệp vụ.
+[Heading 1] Câu 5  Vẽ hai sơ đồ tuần tự hệ thống
+[Normal] Vẽ một sơ đồ cho mỗi ca sử dụng, thể hiện actor, đường sống của Hệ thống và các thông điệp theo thứ tự từ trên xuống. Mỗi sơ đồ gồm luồng thành công và nhánh thất bại đã chọn ở Câu 4.
+[List Bullet] Dùng khung alt cho các nhánh thay thế; ghi điều kiện trong ngoặc vuông, chẳng hạn [hợp lệ] và [không hợp lệ].
+[List Bullet] Thể hiện phản hồi bằng mũi tên nét đứt từ hệ thống về actor. Chỉ dùng loop khi tình huống thực sự có lặp và ghi rõ điều kiện lặp.
+[List Bullet] Không vẽ các lời gọi xử lý nội bộ hoặc dùng include, extend thay cho thứ tự thông điệp.
+[Heading 1] Câu 6  Đối chiếu và giải thích mô hình
+[Normal] Chọn một thông điệp làm thay đổi dữ liệu. Đối chiếu với mô hình miền BT05: khái niệm, thuộc tính hoặc liên kết nào bị tác động khi thành công và phải giữ nguyên khi thất bại? Nếu phát hiện thiếu thông tin, ghi rõ phần cần bổ sung vào mô hình miền.
+[Heading 1] Sản phẩm nộp
+[Normal] Nộp một tệp gồm câu trả lời Câu 1–4, hai sơ đồ ở Câu 5 và phần đối chiếu ở Câu 6. Ghi rõ các giả định nghiệp vụ; bảo đảm tên gọi nhất quán với BT05.
+[Normal] Tên tệp: BT06_NhomXX.docx hoặc BT06_NhomXX.pdf; thay XX bằng số nhóm.
+[Normal] Câu hỏi trình bày: Vì sao sơ đồ của nhóm không vẽ các bước kiểm tra và lưu dữ liệu bên trong hệ thống, nhưng vẫn thể hiện được kết quả thành công và thất bại?
+
+=== TABLE 1 (2x2) ===
+R0: Ca sử dụng || Actor và mục tiêu
+R1: … || …
+
+=== TABLE 2 (2x3) ===
+R0: Bước || Hành động của actor || Phản hồi của hệ thống
+R1: … || … || …
+
+=== TABLE 3 (2x2) ===
+R0: Thông điệp và dữ liệu đầu vào || Kết quả hoặc phản hồi
+R1: … || …

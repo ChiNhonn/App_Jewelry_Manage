@@ -211,12 +211,17 @@ class UserDao(context: Context) {
 
     /** Returns false when [currentPassword] does not match the stored password; nothing is changed then. */
     fun changePassword(userId: Long, currentPassword: String, newPassword: String): Boolean {
+        if (!checkPassword(userId, currentPassword)) return false
+        return updatePassword(userId, PasswordUtils.hashPassword(newPassword))
+    }
+
+    /** PBKDF2 is slow: call from Dispatchers.IO. */
+    fun checkPassword(userId: Long, password: String): Boolean {
         val storedHash = dbHelper.readableDatabase.rawQuery(
             "SELECT ${DatabaseHelper.COL_USER_PASSWORD_HASH} FROM ${DatabaseHelper.TABLE_USERS} WHERE ${DatabaseHelper.COL_USER_ID} = ?",
             arrayOf(userId.toString())
         ).use { if (it.moveToFirst()) it.getString(0) else null } ?: return false
-        if (!PasswordUtils.verifyPassword(currentPassword, storedHash)) return false
-        return updatePassword(userId, PasswordUtils.hashPassword(newPassword))
+        return PasswordUtils.verifyPassword(password, storedHash)
     }
 
     fun isLocked(userId: Long): Boolean {
