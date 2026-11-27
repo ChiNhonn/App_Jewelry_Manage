@@ -13,6 +13,7 @@
 *.aab
 *.keystore
 *.jks
+_bt_review/
 
 # Secrets: Gmail sender address / App Password must never be committed
 secrets.properties
